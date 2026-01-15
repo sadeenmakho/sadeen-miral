@@ -512,16 +512,28 @@ public class UserView {
 	    table.getColumns().addAll(colId, colProdId, colProdName, colQty);
 	    table.getSortOrder().add(colId);
 
+	    // =========================
 	    // Search
+	    // =========================
 	    TextField searchField = new TextField();
 	    searchField.setPromptText("Search by Stock ID / Product ID / Product Name");
+
 	    Button searchBtn = new Button("Search");
 	    Button resetBtn = new Button("Reset");
 
+	    // =========================
 	    // Form: choose product + quantity
+	    // =========================
 	    ComboBox<Product> productCombo = new ComboBox<>();
 	    productCombo.setPromptText("Select Product");
-	    productCombo.setItems(FXCollections.observableArrayList(db.getAllProducts()));
+
+	    // Safety: if db connection failed, avoid crash
+	    if (db != null) {
+	        productCombo.setItems(FXCollections.observableArrayList(db.getAllProducts()));
+	    } else {
+	        productCombo.setItems(FXCollections.observableArrayList());
+	    }
+
 	    productCombo.setCellFactory(lv -> new ListCell<>() {
 	        @Override
 	        protected void updateItem(Product item, boolean empty) {
@@ -544,53 +556,86 @@ public class UserView {
 	    Button updateBtn = new Button("Update Qty");
 	    Button deleteBtn = new Button("Delete Row");
 
-	    Runnable load = () -> table.setItems(FXCollections.observableArrayList(db.getAllStock()));
+	    // =========================
+	    // LOAD 
+	    // =========================
+	    Runnable load = () -> {
+	        if (db == null) {
+	            table.setItems(FXCollections.observableArrayList());
+	            return;
+	        }
+	        table.setItems(FXCollections.observableArrayList(db.getAllStock()));
+	    };
+
+	    // Small helper: clear inputs after actions (optional but useful)
+	    Runnable clearForm = () -> {
+	        qtyField.clear();
+	        productCombo.getSelectionModel().clearSelection();
+	        table.getSelectionModel().clearSelection();
+	    };
+
+	    // =========================
+	    // Actions
+	    // =========================
 
 	    addBtn.setOnAction(e -> {
 	        try {
+	            if (db == null) return;
+
 	            Product p = productCombo.getValue();
 	            int q = Integer.parseInt(qtyField.getText().trim());
-	            if (p != null) {
+
+	            if (p != null && q > 0) {
 	                db.addStock(p.getId(), q);
 	                load.run();
+	                clearForm.run();
 	            }
 	        } catch (Exception ignored) {}
 	    });
 
 	    updateBtn.setOnAction(e -> {
 	        try {
+	            if (db == null) return;
+
 	            Stock st = table.getSelectionModel().getSelectedItem();
 	            if (st != null) {
 	                int newQ = Integer.parseInt(qtyField.getText().trim());
 	                db.updateStockQuantity(st.getId(), newQ);
 	                load.run();
+	                clearForm.run();
 	            }
 	        } catch (Exception ignored) {}
 	    });
 
 	    deleteBtn.setOnAction(e -> {
+	        if (db == null) return;
+
 	        Stock st = table.getSelectionModel().getSelectedItem();
 	        if (st != null) {
 	            db.deleteStock(st.getId());
 	            load.run();
+	            clearForm.run();
 	        }
 	    });
 
 	    searchBtn.setOnAction(e -> {
+	        if (db == null) return;
+
 	        String k = searchField.getText().trim();
 	        if (!k.isEmpty()) {
 	            table.setItems(FXCollections.observableArrayList(db.searchStock(k)));
 	        }
 	    });
 
-	    resetBtn.setOnAction(e -> load.run());
+	    resetBtn.setOnAction(e -> {
+	        searchField.clear(); 
+	        load.run();
+	    });
 
 	    table.getSelectionModel().selectedItemProperty().addListener((obs, old, st) -> {
 	        if (st != null) {
 	            qtyField.setText(String.valueOf(st.getQuantity()));
-	            // مهم: أحياناً select ما بزبط إذا Product objects مش نفس المرجع
-	            //
-	            // productCombo.getSelectionModel().select(st.getProduct());
+	            // NOTE: productCombo select may fail if object references differ
 	        }
 	    });
 
@@ -598,10 +643,13 @@ public class UserView {
 
 	    VBox searchBox = new VBox(5, searchField, new HBox(5, searchBtn, resetBtn));
 	    VBox formBox = new VBox(5, productCombo, qtyField, new HBox(5, addBtn, updateBtn, deleteBtn));
+
 	    VBox box = new VBox(10, title, searchBox, table, formBox);
 	    box.setPadding(new Insets(10));
 	    return box;
 	}
+
+
 
 
 }
