@@ -4,6 +4,7 @@ import java.sql.*;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 public class Mysqlmethods {
 
@@ -688,6 +689,32 @@ public class Mysqlmethods {
 
         return list;
     }
+    
+ // Delete an order without restoring stock
+    public boolean deleteOrder(int orderId) {
+        ensureConnection();
+
+        // Delete order items first
+        String deleteItems = "DELETE FROM order_item WHERE order_id=?";
+        try (PreparedStatement stmt = conn.prepareStatement(deleteItems)) {
+            stmt.setInt(1, orderId);
+            stmt.executeUpdate();
+        } catch (SQLException e) {
+            e.printStackTrace();
+            return false;
+        }
+
+        // Delete the order itself
+        String deleteOrder = "DELETE FROM order_table WHERE id=?";
+        try (PreparedStatement stmt = conn.prepareStatement(deleteOrder)) {
+            stmt.setInt(1, orderId);
+            return stmt.executeUpdate() > 0;
+        } catch (SQLException e) {
+            e.printStackTrace();
+            return false;
+        }
+    }
+
 
     // ------------------- STOCK (NO PLACE) -------------------
     public boolean addStock(int productId, int quantity) {
@@ -859,6 +886,8 @@ public class Mysqlmethods {
 
         return list;
     }
+    
+    
 
     // ------------------- CUSTOMER LOGIN (Name + ID) -------------------
     public Customer loginCustomerByIdAndName(int id, String name) {
@@ -893,28 +922,41 @@ public class Mysqlmethods {
     public int getOrCreateCartOrderId(int customerId) {
         ensureConnection();
 
-        String find = "SELECT id FROM order_table WHERE customer_id=? AND status='CART' LIMIT 1";
-        String create = "INSERT INTO order_table(customer_id, order_date, status) VALUES (?, NULL, 'CART')";
-
-        try (PreparedStatement s1 = conn.prepareStatement(find)) {
-            s1.setInt(1, customerId);
-            ResultSet rs = s1.executeQuery();
-            if (rs.next()) return rs.getInt("id");
-        } catch (SQLException e) {
-            e.printStackTrace();
-        }
-
+        // 1️⃣ Always create a new order for this cart
+        String create = "INSERT INTO order_table(customer_id, order_date) VALUES (?, ?)";
         try (PreparedStatement s2 = conn.prepareStatement(create, Statement.RETURN_GENERATED_KEYS)) {
             s2.setInt(1, customerId);
+            s2.setDate(2, java.sql.Date.valueOf(LocalDate.now())); // must not be null
             s2.executeUpdate();
+
             ResultSet rs = s2.getGeneratedKeys();
-            if (rs.next()) return rs.getInt(1);
+            if (rs.next()) return rs.getInt(1); // return the new order id
         } catch (SQLException e) {
             e.printStackTrace();
         }
 
         return -1;
     }
+
+ // Only create a new order when placing an order
+    public int createOrder(int customerId) {
+        ensureConnection();
+
+        String sql = "INSERT INTO order_table(customer_id, order_date) VALUES (?, ?)";
+        try (PreparedStatement stmt = conn.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
+            stmt.setInt(1, customerId);
+            stmt.setDate(2, java.sql.Date.valueOf(LocalDate.now())); // must not be null
+            stmt.executeUpdate();
+
+            ResultSet rs = stmt.getGeneratedKeys();
+            if (rs.next()) return rs.getInt(1);
+        } catch (SQLException e) {
+            e.printStackTrace();
+        }
+        return -1;
+    }
+
+
 
     // ------------------- CART: add item (increase qty if exists) -------------------
     public boolean addToCart(int customerId, int productId, int qty) {
@@ -1026,17 +1068,101 @@ public class Mysqlmethods {
     public boolean placeOrder(int customerId) {
         ensureConnection();
 
-        int cartId = getOrCreateCartOrderId(customerId);
-        if (cartId == -1) return false;
+        int orderId = getOrCreateCartOrderId(customerId);
+        if (orderId == -1) return false;
 
-        String sql = "UPDATE order_table SET status='PLACED', order_date=? WHERE id=?";
+        String sql = "UPDATE order_table SET order_date=? WHERE id=?";
         try (PreparedStatement stmt = conn.prepareStatement(sql)) {
             stmt.setDate(1, java.sql.Date.valueOf(LocalDate.now()));
-            stmt.setInt(2, cartId);
+            stmt.setInt(2, orderId);
             return stmt.executeUpdate() > 0;
         } catch (SQLException e) {
             e.printStackTrace();
             return false;
         }
     }
+    
+ // Add item to an existing order
+    public boolean addOrderItem(int orderId, int productId, int qty) {
+        ensureConnection();
+
+        double price = 0;
+        String psql = "SELECT price FROM product WHERE id=?";
+        try (PreparedStatement ps = conn.prepareStatement(psql)) {
+            ps.setInt(1, productId);
+            ResultSet rs = ps.executeQuery();
+            if (rs.next()) price = rs.getDouble("price");
+        } catch (SQLException e) {
+            e.printStackTrace();
+            return false;
+        }
+
+        String ins = "INSERT INTO order_item(order_id, product_id, quantity, price) VALUES (?,?,?,?)";
+        try (PreparedStatement i = conn.prepareStatement(ins)) {
+            i.setInt(1, orderId);
+            i.setInt(2, productId);
+            i.setInt(3, qty);
+            i.setDouble(4, price);
+            return i.executeUpdate() > 0;
+        } catch (SQLException e) {
+            e.printStackTrace();
+            return false;
+        }
+    }
+    
+    public boolean placeOrder(int customerId, Map<Product, Integer> cart) {
+        if (cart.isEmpty()) return false;
+
+        ensureConnection();
+
+        // 1️⃣ Create a new order
+        int orderId = createOrder(customerId);
+        if (orderId == -1) return false;
+
+        // 2️⃣ Insert items
+        for (Map.Entry<Product, Integer> entry : cart.entrySet()) {
+            Product p = entry.getKey();
+            int qty = entry.getValue();
+
+            if (!addOrderItem(orderId, p.getId(), qty)) {
+                System.out.println("Failed to add item: " + p.getName());
+                return false;
+            }
+
+            // 3️⃣ Reduce stock in DB
+            Stock stockItem = null;
+            for (Stock s : getAllStock()) {
+                if (s.getProduct().getId() == p.getId()) {
+                    stockItem = s;
+                    break;
+                }
+            }
+
+            if (stockItem != null) {
+                int newQty = stockItem.getQuantity() - qty;
+                if (newQty < 0) newQty = 0;
+                updateStockQuantity(stockItem.getId(), newQty);
+                stockItem.setQuantity(newQty); // update memory
+            }
+        }
+
+        return true;
+    }
+    public boolean loginAdmin(String username, String password) {
+        ensureConnection();
+
+        String sql = "SELECT id FROM person WHERE type='admin' AND username=? AND pass=? LIMIT 1";
+        try (PreparedStatement stmt = conn.prepareStatement(sql)) {
+            stmt.setString(1, username);
+            stmt.setString(2, password);
+            ResultSet rs = stmt.executeQuery();
+            return rs.next();
+        } catch (SQLException e) {
+            e.printStackTrace();
+            return false;
+        }
+    }
+
+
+
 }

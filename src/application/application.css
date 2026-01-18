@@ -1,1 +1,185 @@
-/* JavaFX CSS - Leave this comment until you have at least create one rule which uses -fx-Property */
+/* ===== Global ===== */
+.root {
+    -fx-font-family: "Segoe UI", "Cairo", "Arial";
+    -fx-background-color: linear-gradient(to bottom right, #0f172a, #111827);
+}
+
+/* ===== Top Bar ===== */
+.top-bar {
+    -fx-background-color: rgba(255,255,255,0.06);
+    -fx-background-radius: 18;
+    -fx-padding: 14 16;
+    -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.35), 18, 0.25, 0, 8);
+}
+
+.top-title {
+    -fx-text-fill: white;
+    -fx-font-size: 18px;
+    -fx-font-weight: 800;
+}
+
+.top-btn {
+    -fx-background-color: rgba(255,255,255,0.10);
+    -fx-text-fill: white;
+    -fx-background-radius: 12;
+    -fx-padding: 10 14;
+    -fx-cursor: hand;
+}
+.top-btn:hover { 
+    -fx-background-color: rgba(255,255,255,0.18); 
+}
+
+/* ===== Cards ===== */
+.card {
+    -fx-background-color: rgba(255,255,255,0.07);
+    -fx-background-radius: 22;
+    -fx-padding: 22;
+    -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.35), 22, 0.25, 0, 10);
+}
+
+.h1 {
+    -fx-text-fill: white;
+    -fx-font-size: 26px;
+    -fx-font-weight: 900;
+}
+
+.sub {
+    -fx-text-fill: rgba(255,255,255,0.75);
+    -fx-font-size: 13px;
+}
+
+/* ===== Inputs ===== */
+.text-field, .password-field, .combo-box-base {
+    -fx-background-color: rgba(255,255,255,0.10);
+    -fx-text-fill: white;
+
+    /* placeholder */
+    -fx-prompt-text-fill: #ffd6e9;
+
+    -fx-border-color: rgba(255,255,255,0.18);
+    -fx-border-width: 1.2;
+    -fx-background-radius: 14;
+    -fx-border-radius: 14;
+    -fx-padding: 10 12;
+}
+
+.text-field:focused,
+.password-field:focused,
+.combo-box-base:focused {
+    -fx-border-color: #60a5fa;
+    -fx-border-width: 1.5;
+}
+
+/* ===== Buttons ===== */
+.btn-primary {
+    -fx-background-color: linear-gradient(to right, #3b82f6, #22c55e);
+    -fx-text-fill: white;
+    -fx-font-weight: 800;
+    -fx-background-radius: 14;
+    -fx-padding: 10 16;
+    -fx-cursor: hand;
+}
+.btn-primary:hover { -fx-opacity: 0.92; }
+
+.btn-secondary {
+    -fx-background-color: rgba(255,255,255,0.12);
+    -fx-text-fill: white;
+    -fx-font-weight: 700;
+    -fx-background-radius: 14;
+    -fx-padding: 10 16;
+    -fx-cursor: hand;
+}
+.btn-secondary:hover {
+    -fx-background-color: rgba(255,255,255,0.20);
+}
+
+/* ===== Sidebar ===== */
+.sidebar {
+    -fx-background-color: rgba(255,255,255,0.06);
+    -fx-background-radius: 18;
+    -fx-padding: 12;
+}
+
+.sidebar .button {
+    -fx-background-color: rgba(255,255,255,0.10);
+    -fx-text-fill: white;
+    -fx-font-weight: 800;
+    -fx-background-radius: 14;
+    -fx-padding: 10 12;
+}
+.sidebar .button:hover {
+    -fx-background-color: rgba(255,255,255,0.18);
+}
+
+/* ========================================================= */
+/* ======================= TABLE =========================== */
+/* ========================================================= */
+
+.table-view {
+    -fx-background-color: rgba(255,255,255,0.06);
+    -fx-background-radius: 16;
+    -fx-border-color: rgba(255,255,255,0.14);
+    -fx-border-radius: 16;
+}
+
+/* ===== Header Background ===== */
+.table-view .column-header-background {
+    -fx-background-color: linear-gradient(
+        to right,
+        #2563eb,   
+        #7c3aed    
+    );
+    -fx-background-radius: 16 16 0 0;
+}
+
+/* ===== Header Cells ===== */
+.table-view .column-header {
+    -fx-background-color: transparent;
+    -fx-border-color: rgba(255,255,255,0.35);
+    -fx-border-width: 0 0.7 0 0;
+}
+
+/* ===== Header Text ===== */
+.table-view .column-header .label {
+    -fx-text-fill: white;
+    -fx-font-weight: 900;
+    -fx-font-size: 13.5px;
+    -fx-alignment: CENTER;
+}
+
+/* 🔥 ID COLUMN HEADER */
+.table-view .column-header:first-child .label {
+    -fx-text-fill: #fde68a;     
+    -fx-font-size: 14px;
+}
+
+/* ===== Table Cells ===== */
+.table-view .cell {
+    -fx-text-fill: white;
+    -fx-font-size: 12.5px;
+    -fx-alignment: CENTER;
+}
+
+/* 🔥 ID COLUMN CELLS */
+.table-view .table-row-cell .table-cell:first-child {
+    -fx-text-fill: #facc15;     
+    -fx-font-weight: 900;
+}
+
+/* ===== Zebra Rows ===== */
+.table-row-cell:odd {
+    -fx-background-color: rgba(255,255,255,0.04);
+}
+.table-row-cell:even {
+    -fx-background-color: rgba(255,255,255,0.02);
+}
+
+/* ===== Hover ===== */
+.table-row-cell:hover {
+    -fx-background-color: rgba(59,130,246,0.20);
+}
+
+/* ===== Selected Row ===== */
+.table-row-cell:filled:selected {
+    -fx-background-color: rgba(34,197,94,0.35);
+}
